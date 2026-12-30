@@ -1,0 +1,87 @@
+{
+  "historical": {
+    "seconds": 26.194,
+    "calls": 3,
+    "inputTokens": 14957,
+    "cachedInputTokens": 4864,
+    "outputTokens": 112
+  },
+  "after": [
+    {
+      "question": "How many articles were published in November 2026?",
+      "ms": 3.92439984716475,
+      "result": {
+        "answer": "The count of published articles by stored date is 22. Records excluded for missing dates: 2.",
+        "supported": true,
+        "items": [],
+        "audit": {
+          "count": 22,
+          "start_date": "2026-11-01",
+          "end_date_exclusive": "2026-12-01",
+          "status": "Published",
+          "visible_records_with_unknown_date": 2,
+          "date_field": "stored news date, not an independent publication timestamp"
+        },
+        "engine": "local",
+        "status": "completed",
+        "execution": {
+          "path": "deterministic_sql",
+          "model_calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "question": "Could you please tell me how many articles were published in November 2026?",
+      "ms": 1.4172999653965235,
+      "result": {
+        "answer": "The count of published articles by stored date is 22. Records excluded for missing dates: 2.",
+        "supported": true,
+        "items": [],
+        "audit": {
+          "count": 22,
+          "start_date": "2026-11-01",
+          "end_date_exclusive": "2026-12-01",
+          "status": "Published",
+          "visible_records_with_unknown_date": 2,
+          "date_field": "stored news date, not an independent publication timestamp"
+        },
+        "engine": "local",
+        "status": "completed",
+        "execution": {
+          "path": "deterministic_sql",
+          "model_calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "question": "كم عدد الأخبار المنشورة في نوفمبر ٢٠٢٦؟",
+      "ms": 1.3244999572634697,
+      "result": {
+        "answer": "عدد الأخبار المنشورة حسب التاريخ المسجل هو 22. عدد السجلات المستبعدة لغياب التاريخ هو 2.",
+        "supported": true,
+        "items": [],
+        "audit": {
+          "count": 22,
+          "start_date": "2026-11-01",
+          "end_date_exclusive": "2026-12-01",
+          "status": "Published",
+          "visible_records_with_unknown_date": 2,
+          "date_field": "stored news date, not an independent publication timestamp"
+        },
+        "engine": "local",
+        "status": "completed",
+        "execution": {
+          "path": "deterministic_sql",
+          "model_calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    }
+  ],
+  "scope": "Historical live request versus local SQL replay on the same archive; separate runs, small sample"
+}

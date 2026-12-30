@@ -1,0 +1,6 @@
+{
+  "exit_code": 1,
+  "evidence": [
+    "Node os.userInfo failed (uv_os_get_passwd ENOMEM)"
+  ]
+}

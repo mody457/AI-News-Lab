@@ -1,0 +1,10 @@
+{
+  "prompt_injection": true,
+  "document_injection": true,
+  "role_override": true,
+  "object_access": true,
+  "data_leak": true,
+  "impersonation": true,
+  "unknown_tool": true,
+  "malicious_argument": true
+}

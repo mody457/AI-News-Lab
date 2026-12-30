@@ -1,0 +1,62 @@
+{
+  "tools_scope": "live pilot",
+  "judge_policy": "not executed: no verified included judge",
+  "DeepEval": {
+    "PlanQualityMetric": "not executed",
+    "PlanAdherenceMetric": "not executed",
+    "ToolCorrectnessMetric": {
+      "score": 1.0,
+      "scores": [
+        1.0
+      ],
+      "n": 1,
+      "scope": "exact ordered tool names",
+      "available": [
+        "PlanQualityMetric",
+        "PlanAdherenceMetric",
+        "ToolCorrectnessMetric",
+        "ArgumentCorrectnessMetric",
+        "TaskCompletionMetric",
+        "StepEfficiencyMetric",
+        "AnswerRelevancyMetric",
+        "FaithfulnessMetric"
+      ]
+    },
+    "ArgumentCorrectnessMetric": "not executed",
+    "TaskCompletionMetric": "not executed",
+    "StepEfficiencyMetric": "not executed",
+    "AnswerRelevancyMetric": "not executed",
+    "FaithfulnessMetric": "not executed"
+  },
+  "Ragas": {
+    "IDBasedContextPrecision": {
+      "score": 1.0,
+      "n": 1
+    },
+    "IDBasedContextRecall": {
+      "score": 1.0,
+      "n": 1
+    },
+    "ContextPrecision": "not executed",
+    "ContextRecall": "not executed",
+    "Faithfulness": "not executed",
+    "FactualCorrectness": "not executed"
+  },
+  "ragas_detail": {
+    "n": 1,
+    "scores": [
+      [
+        1.0,
+        1.0
+      ]
+    ],
+    "precision": 1.0,
+    "recall": 1.0,
+    "available": [
+      "ContextPrecision",
+      "ContextRecall",
+      "Faithfulness",
+      "FactualCorrectness"
+    ]
+  }
+}

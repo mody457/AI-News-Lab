@@ -1,0 +1,43 @@
+{
+  "status": "PARTIALLY VERIFIED",
+  "pytest": {
+    "passed": 136,
+    "subtests": 24,
+    "seconds": 11.72
+  },
+  "local_browser": "passed: bilingual chat, history reload, sources, SQL, desktop and mobile",
+  "public_browser": "passed: static demo workflow, bilingual UI, source links and analytics",
+  "deepeval": {
+    "metric": "ToolCorrectnessMetric",
+    "score": 1.0,
+    "n": 1,
+    "scope": "ordered tool names on saved live development trace"
+  },
+  "ragas": {
+    "metrics": [
+      "IDBasedContextPrecision",
+      "IDBasedContextRecall"
+    ],
+    "scores": [
+      1.0,
+      1.0
+    ],
+    "n": 1,
+    "scope": "source IDs on the same saved trace"
+  },
+  "model_judges": "NOT EXECUTED: no verified included-only judge in this sandbox",
+  "promptfoo": "BLOCKED: Node os.userInfo uv_os_get_passwd ENOMEM before test execution",
+  "direct_security": {
+    "passed": 8,
+    "scope": "deterministic provider assertions with isolated synthetic data"
+  },
+  "new_live_calls": 0,
+  "spending": 0,
+  "sdk_preflight": "BLOCKED: TransportClosedError in SDK interpreter",
+  "limits": [
+    "Fresh independent live acceptance remains pending",
+    "Existing authenticated runtime assets are required for local-source",
+    "Public deployment remains unexecuted",
+    "Pre-scope rejections were absent from historical trace files"
+  ]
+}

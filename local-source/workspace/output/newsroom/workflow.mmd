@@ -1,0 +1,27 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	Orchestrator(Orchestrator)
+	Research(Research)
+	Analytics(Analytics)
+	Evidence(Evidence)
+	__end__([<p>__end__</p>]):::last
+	Analytics -.-> Evidence;
+	Analytics -.-> Research;
+	Evidence -.-> Research;
+	Evidence -.-> __end__;
+	Orchestrator -.-> Analytics;
+	Orchestrator -.-> Evidence;
+	Orchestrator -.-> Research;
+	Research -.-> Analytics;
+	Research -.-> Evidence;
+	__start__ --> Orchestrator;
+	Analytics -.-> Analytics;
+	Research -.-> Research;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc

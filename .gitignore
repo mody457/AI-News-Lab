@@ -1,0 +1,11 @@
+*.db
+*.db-*
+.env*
+*.log
+__pycache__/
+.venv*/
+.qa/
+node_modules/
+runs/
+.codex/
+auth.json

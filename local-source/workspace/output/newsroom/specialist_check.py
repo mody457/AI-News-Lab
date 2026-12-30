@@ -1,0 +1,66 @@
+"""One mixed synthetic endpoint request. Only successful evidence enables the UI policy."""
+import argparse,json,secrets
+from archive import HERE
+from quality import fixture,pilot_run,save
+from audit_holdout import hashes,verify_freeze
+from sol_agents import session,routes,POLICIES
+
+def failed_conditions(report,row,routing):
+    calls=row['trace']['calls']
+    failures=[]
+    def compare(label,actual,expected):
+        if actual!=expected:
+            failures.append(f'{label}: expected {expected}, observed {actual}')
+    compare('correct cases',report['correct'],1)
+    compare('access denials',report['denials'],3)
+    compare('SDK calls',len(calls),4)
+    compare('role coverage',sorted({c['role'] for c in calls}),sorted(routing))
+    for call in calls:
+        role=call['role']
+        compare(role+' SDK model',call.get('sdk_thread_model'),routing.get(role))
+        compare(role+' SDK stage',call.get('stage'),'json_decoded')
+    compare('workflow status',row['trace']['status'],'completed')
+    compare('tool sequence',row['tools'],row['expected_tools'])
+    for label,passed in row.get('checks',{}).items():
+        compare(label,passed,True)
+    return failures
+
+def validated(routing):
+    for path in (HERE/'runs').glob('specialists_*/validated.json'):
+        record=json.loads(path.read_text(encoding='utf8'))
+        if record['routing']==routing and record['hashes']==hashes():return True
+    return False
+
+def main():
+    verify_freeze()
+    folder=HERE/'runs'/('specialists_'+secrets.token_hex(8))
+    folder.mkdir()
+    print(folder,flush=True)
+    try:
+        with session(True) as runtime:
+            save(folder/'authenticated_catalog.json',runtime.catalog)
+            print(runtime.catalog,flush=True)
+            missing=sorted(set(POLICIES['specialists'].values())-runtime.catalog.keys())
+            if missing:print('Unavailable or incompatible:',', '.join(missing),flush=True)
+            routing=routes(runtime.catalog,'specialists')
+    except Exception as error:
+        diagnostic=dict(stage='catalog',error=type(error).__name__,model_calls=0)
+        if 'Could not find home directory' in str(error):diagnostic['reason']='Could not find home directory'
+        save(folder/'blocked.json',diagnostic)
+        raise SystemExit(str(diagnostic)) from None
+    path,cases=fixture(folder)
+    report=pilot_run(folder,'specialists',(path,[cases[-1]]))
+    save(folder/'summary.json',report)
+    row,=json.loads((folder/'live.json').read_text(encoding='utf8'))
+    failures=failed_conditions(report,row,routing)
+    if failures:
+        save(folder/'failed_conditions.json',failures)
+        raise RuntimeError(' | '.join(failures))
+    save(folder/'validated.json',dict(hashes=hashes(),routing=routing))
+    print('Specialist mixed workflow verified')
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser()
+    p.add_argument('--included-only-confirmed',required=True,action='store_true')
+    p.parse_args()
+    main()
