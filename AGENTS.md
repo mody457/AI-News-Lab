@@ -6,7 +6,8 @@ AI-News-Lab is a bilingual synthetic newsroom portfolio project. Preserve the di
 
 ## Architecture
 
-- LangGraph coordinates Orchestrator (gpt-6.2-sol), Research (gpt-6.1-terra), Analytics (gpt-6.1-terra) and Evidence (gpt-6.1-terra).
+- LangGraph coordinates Orchestrator (gpt-6.2-sol), Research (gpt-6.1-terra), Analytics (gpt-6-luna) and Evidence (gpt-6.1-terra).
+- Require exact authenticated model IDs. Use specialist_check.py --catalog-only for a metadata check. Never silently replace Luna or reuse approvals for a different routing.
 - See local-source/workspace/output/newsroom/agent_graph.py and sol_agents.py for implementation.
 - Research uses the existing adaptive hybrid multilingual retrieval in the optional runtime. The offline export uses keyword retrieval.
 - Keep published-date counts on the validated deterministic SQL path when applicable.

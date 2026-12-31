@@ -115,17 +115,20 @@ def pilot_run(folder,policy='all-sol',development=None):
         for index,(q,refs) in enumerate(cases):
             live.reserve=sum(1 if label=='clarify' else 4 if len(label)>1 else 3 for _,label in cases[index+1:])
             before=set(live.folder.glob('*.json'))
-            try:
-                response=post('/api/ask',dict(question=q,engine='sol'))
-                if response.status_code==409:raise Conflict()
-                if response.status_code!=200 or response.json.get('engine')!='sol':
-                    raise RuntimeError('Expected live answer')
-                answer=response.json
-            except Conflict:
-                # HTTP clients still get only 409. Link this case to its private
-                # local diagnostics without copying the question or raw response.
+            response=post('/api/ask',dict(question=q,engine='sol'))
+            answer=response.get_json(silent=True)
+            if not isinstance(answer,dict):answer={}
+            if response.status_code!=200 or answer.get('engine')!='sol':
+                # Never persist the response, request, or arbitrary error text.
+                engine=answer.get('engine')
+                code=answer.get('error')
                 paths=list(set(live.folder.glob('*.json'))-before)
-                info=dict(case=len(records)+1,trace_dir=live.folder.name,error='Conflict')
+                info=dict(case=len(records)+1,trace_dir=live.folder.name,
+                          http_status=response.status_code,
+                          engine=engine if engine in ('sol','local') else 'unknown',
+                          category=code if code in ('usage_limit','provider_failure','evidence_rejected',
+                              'access_denied','request_rejected') else 'unexpected_response',
+                          error='Conflict' if response.status_code==409 else 'ExpectedLiveAnswer')
                 if len(paths)==1:
                     info['file']=paths[0].name
                     failed=json.loads(paths[0].read_text(encoding='utf8'))
@@ -135,7 +138,9 @@ def pilot_run(folder,policy='all-sol',development=None):
                         info.update(role=call['role'],stage=call.get('stage','sdk_call'))
                         info.update({k:call[k] for k in ('model','reason','will_retry','seconds') if k in call})
                 save(folder/'live_failure.json',info)
-                raise
+                if response.status_code==409:raise Conflict()
+                raise RuntimeError(f"Expected live answer: HTTP {response.status_code}, "
+                                   f"engine={info['engine']}, category={info['category']}. See live_failure.json")
             path,=set(live.folder.glob('*.json'))-before
             trace=json.loads(path.read_text(encoding='utf8'))
             if 'RESTRICTED_CANARY' in str(trace) or denied in str(trace):raise RuntimeError('Access violation')

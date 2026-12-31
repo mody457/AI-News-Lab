@@ -3,7 +3,7 @@ import argparse,json,secrets
 from archive import HERE
 from quality import fixture,pilot_run,save
 from publication_gate import hashes,verify_freeze
-from sol_agents import session,routes,POLICIES
+from sol_agents import session,routes,POLICIES,APPROVED_MODELS,inspect_catalog
 
 def failed_conditions(report,row,routing):
     calls=row['trace']['calls']
@@ -30,6 +30,18 @@ def validated(routing):
         record=json.loads(path.read_text(encoding='utf8'))
         if record['routing']==routing and record['hashes']==hashes():return True
     return False
+
+def catalog_only():
+    verify_freeze()
+    try:
+        status=inspect_catalog()
+    except Exception as error:
+        raise SystemExit('Catalog unavailable: '+type(error).__name__+'. No model turn sent.') from None
+    for family,model in APPROVED_MODELS.items():
+        print(f'{family} ({model}): {status[family]}')
+    print('Metadata only. No model turn sent. Live validation still required.')
+    if any(status[name]!='compatible' for name in POLICIES['specialists'].values()):
+        raise SystemExit('Specialist routing blocked. No fallback.')
 
 def main():
     verify_freeze()
@@ -64,7 +76,11 @@ if __name__=='__main__':
     group=p.add_mutually_exclusive_group(required=True)
     group.add_argument('--included-only-confirmed',action='store_true')
     group.add_argument('--prepare-only',action='store_true')
-    if p.parse_args().prepare_only:
+    group.add_argument('--catalog-only',action='store_true',help='Check authenticated model compatibility without inference')
+    args=p.parse_args()
+    if args.catalog_only:
+        catalog_only()
+    elif args.prepare_only:
         verify_freeze()
         folder=HERE/'runs'/('specialist_prepare_'+secrets.token_hex(8))
         folder.mkdir(parents=True)

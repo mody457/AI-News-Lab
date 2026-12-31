@@ -165,7 +165,7 @@ def test_stopped_no_retry_no_secret(tmp_path):
     @contextmanager
     def fail_session(confirmed):
         cb=Mock(side_effect=ValueError('SENSITIVE_TEST_CANARY'))
-        cb.catalog={"Sol":a.v2.MODEL,"Terra":"fixture-terra"}
+        cb.catalog=dict(a.APPROVED_MODELS)
         cb.calls=[]
         yield cb
     with patch.object(a,'session',fail_session),patch.object(a,'HERE',tmp_path),closing(NewsTools(24)) as t:
@@ -183,7 +183,7 @@ def test_api_agent_path(tmp_path):
         cb=Mock(side_effect=[dict(tasks=[dict(part=PUBLIC[2],delegate='Analytics',goals=['count'])]),
                             dict(tool='count_news',**backend.count_scope(PUBLIC[2])),
                             dict(tool='cite',claims=[dict(evidence='A1',field='count',value='22')])])
-        cb.catalog={"Sol":a.v2.MODEL,"Terra":"fixture-terra"}
+        cb.catalog=dict(a.APPROVED_MODELS)
         cb.calls=[]
         yield cb
     with patch.object(a,'session',fake),patch.object(a,'HERE',tmp_path):
@@ -215,7 +215,7 @@ def test_snapshot_and_mixed_delegation(tmp_path,misrouted):
         en=cases[0][0]
         sql=q[len(en)+1:]
         with patch.object(a,'session') as start,patch.object(a,'HERE',tmp_path):
-            start.return_value.__enter__.return_value.catalog={'Sol':a.v2.MODEL,'Terra':'fixture-terra'}
+            start.return_value.__enter__.return_value.catalog=dict(a.APPROVED_MODELS)
             pilot=a.Pilot(True,approved_sha256=a.digest(path))
             pilot.check_archive()
             pilot.approved='0'*64

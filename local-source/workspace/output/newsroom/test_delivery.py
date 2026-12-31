@@ -13,15 +13,83 @@ def row(name,label):
 def test_catalog_is_not_a_fallback():
     sol=row(a.v2.MODEL,'Sol')
     one=row('gpt-6.1-terra','Terra')
-    two=row('fixture-b','Luna')
-    catalog=a.resolve_catalog([sol,one])
+    two=row('gpt-6-luna','Luna')
+    catalog=a.resolve_catalog([sol,one,two])
     assert set(a.routes(catalog,'all-sol').values())=={a.v2.MODEL}
     assert a.routes(catalog,'specialists')==dict(Orchestrator=a.v2.MODEL,Research=one['model'],
-        Analytics=one['model'],Evidence=one['model'])
+        Analytics='gpt-6-luna',Evidence=one['model'])
+    for unusable in ([],[dict(two,hidden=True)],[dict(two,model='fixture-b')],
+                     [dict(two,inputModalities=['image'])],[dict(two,supportedReasoningEfforts=[])],
+                     [two,two],[dict(two,model='gpt-5.6-luna')]):
+        with pytest.raises(a.Refused):a.routes(a.resolve_catalog([sol,one,*unusable]),'specialists')
+    with pytest.raises(a.Refused):a.routes(dict(catalog,Luna=one['model']),'specialists')
     for unusable in ([],[dict(one,hidden=True)],[dict(one,inputModalities=['image'])],
                      [dict(one,supportedReasoningEfforts=[])],[dict(one,model='fixture-other')]):
         with pytest.raises(a.Refused):a.routes(a.resolve_catalog([sol,two,*unusable]),'specialists')
     with pytest.raises(a.Refused):a.resolve_catalog([one,two])
+
+def test_analytics_pins_luna_on_thread_and_turn():
+    site.addsitedir(str(a.SDK))
+    from openai_codex import Thread
+    client=Mock()
+    started=dict(thread=dict(id='fake',ephemeral=True,modelProvider='openai'),
+                 model='gpt-6-luna',modelProvider='openai',approvalPolicy='never',
+                 sandbox=dict(type='readOnly',networkAccess=False),instructionSources=[])
+    client.thread_start.return_value=SimpleNamespace(model_dump=lambda **kw:started)
+    agent=a.Sol(client,'test',dict(a.APPROVED_MODELS))
+    agent.routing=a.routes(agent.catalog,'specialists')
+    reply=SimpleNamespace(status=SimpleNamespace(value='completed'),usage=None,items=[],
+        final_response='{"tool":"count_news","status":"Published","start_date":"2026-11-01","end_date":"2026-12-01"}')
+    with patch.object(a,'quota'),patch.object(Thread,'turn') as turn,patch.object(a,'collect',return_value=reply):
+        assert agent('Analytics',{})['tool']=='count_news'
+        assert client.thread_start.call_args.args[0]['model']==turn.call_args.kwargs['model']=='gpt-6-luna'
+        assert agent.calls[0]['sdk_thread_model']=='gpt-6-luna'
+        started['model']='gpt-6.1-terra'
+        with pytest.raises(a.Refused) as error:agent('Analytics',{})
+        assert error.value.check=='provider_model_changed'
+        turn.assert_called_once()
+
+def test_metadata_only_reads_all_pages_without_inference(capsys):
+    from contextlib import contextmanager
+    from specialist_check import catalog_only
+    site.addsitedir(str(a.SDK))
+    client=Mock()
+    client.model_list.return_value={'data':[row(a.v2.MODEL,'Sol'),row('gpt-6.1-terra','Terra')],'nextCursor':'page2'}
+    client.request.return_value={'data':[row('gpt-6-luna','PRIVATE_CANARY')]}
+    @contextmanager
+    def metadata():
+        yield client,None
+    with patch.object(a,'_authenticated_client',metadata),patch.object(a.v2,'as_wire',lambda x:x):
+        catalog_only()
+        output=capsys.readouterr().out
+        assert 'Luna (gpt-6-luna): compatible' in output and 'PRIVATE_CANARY' not in output
+        assert client.request.call_args.args==('model/list',{'cursor':'page2','includeHidden':False})
+        client.request.return_value={'data':[]}
+        with pytest.raises(SystemExit,match='No fallback'):catalog_only()
+        assert 'not_listed' in capsys.readouterr().out
+    client.thread_start.assert_not_called()
+
+@pytest.mark.parametrize('status,code,category',[
+    (503,'provider_failure','provider_failure'),(429,'usage_limit','usage_limit'),
+    (200,'PRIVATE_CANARY','unexpected_response')])
+def test_live_failure_is_sanitized(tmp_path,status,code,category):
+    from contextlib import contextmanager
+    @contextmanager
+    def simulated(confirmed):
+        yield SimpleNamespace(catalog=dict(a.APPROVED_MODELS))
+    original=app.Orchestrator.run
+    def respond(self,action,data):
+        if action=='ask' and data['question'].startswith('How many specimens'):
+            return dict(engine='local',error=code,answer='PRIVATE_CANARY'),status
+        return original(self,action,data)
+    with patch.object(a,'session',simulated),patch.object(a,'HERE',tmp_path),patch.object(
+            app.Orchestrator,'run',respond),patch('frameworks.enable_local_tracing',return_value=None):
+        with pytest.raises(RuntimeError,match=f'HTTP {status}'):
+            quality.pilot_run(tmp_path,'specialists')
+    data=(tmp_path/'live_failure.json').read_text()
+    assert 'PRIVATE_CANARY' not in data
+    report=json.loads(data)
+    assert (report['http_status'],report['engine'],report['category'])==(status,'local',category)
 
 def test_sdk_overload_stops_before_retry():
     site.addsitedir(str(a.SDK))
@@ -79,7 +147,7 @@ def test_holdout_gate_requires_real_profile_results(tmp_path,specialists):
     def profile(folder,policy,development):
         profiles.append(policy)
         ids={'Sol':'fixture'}
-        if specialists:ids.update(Terra='gpt-6.1-terra')
+        if specialists:ids.update(Terra='gpt-6.1-terra',Luna='gpt-6-luna')
         quality.save(folder/'catalog.json',{'verified':ids})
         quality.save(folder/'frameworks.json',{'tools_scope':'live pilot'})
         return dict(correct=1,cases=1,denials=3,calls=3)

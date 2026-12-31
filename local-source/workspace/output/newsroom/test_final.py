@@ -20,7 +20,7 @@ def test_request_refusal_recoverable(tmp_path):
     @contextmanager
     def session(confirmed):
         decide=Mock(side_effect=a.Refused())
-        decide.catalog={'Sol':a.v2.MODEL,'Terra':'gpt-6.1-terra'}
+        decide.catalog=dict(a.APPROVED_MODELS)
         decide.calls=[]
         yield decide
     with patch.object(a,'session',session),patch.object(a,'HERE',tmp_path),closing(app.NewsTools(24)) as tools:

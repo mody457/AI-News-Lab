@@ -43,7 +43,7 @@ flowchart TD
     D -->|Yes| S["Authorized read-only SQLite"]
     D -->|Other eligible live question| O["Orchestrator · Sol"]
     O --> R["Research · Terra"]
-    O --> A["Analytics · Terra"]
+    O --> A["Analytics · Luna"]
     R --> H["Adaptive hybrid RAG"]
     A --> S
     H --> E["Evidence · Terra"]
@@ -59,8 +59,10 @@ The diagram summarizes the **optional live** LangGraph path and deterministic SQ
 | --- | --- | --- |
 | Orchestrator | `gpt-6.2-sol` | Plan the request and delegate to the appropriate specialists |
 | Research | `gpt-6.1-terra` | Retrieve relevant authorized evidence |
-| Analytics | `gpt-6.1-terra` | Use validated SQL tools for archive statistics |
+| Analytics | `gpt-6-luna` | Use validated SQL tools for archive statistics |
 | Evidence | `gpt-6.1-terra` | Check supporting evidence and citations; abstain when unsupported |
+
+**Luna is required for live specialist analytics.** The authenticated SDK must list the exact model IDs above with text input and low reasoning effort. A missing or incompatible model blocks the specialist workflow. The runtime rejects model substitutions. A simple published-date count still runs locally with zero model calls.
 
 **Stack:** Python, Flask, SQLite, LangGraph, Codex SDK, multilingual-e5-small embeddings, adaptive keyword + semantic retrieval, JavaScript, HTML/CSS, Pytest, Chromium, Ragas, DeepEval and Promptfoo.
 
@@ -81,7 +83,7 @@ These are previously recorded results; scope matters.
 | DeepEval tool correctness | 1.0 | One saved live development trace |
 | Ragas source-ID precision and recall | 1.0 / 1.0 | Same single saved live development trace |
 
-**Release status: partially verified.** The offline package was exercised from a clean clone. Fresh independent live acceptance remains pending; SDK preflight stopped before catalog access. Model-based judges remain unexecuted. The latest Promptfoo run was blocked by Node initialization in the sandbox, so it is not a new passing run. The metrics above are not a claim of production readiness or generalization.
+**Release status: partially verified.** The historical trace predates Luna routing. In the previous Windows host run, Promptfoo passed eight synthetic security checks and SDK preflight succeeded. The mixed request failed before independent acceptance. The new routing needs fresh live validation and all six independent cases. Model-based judges remain unexecuted.
 
 [Verification evidence](evidence/verification.json) · [Clean-clone checks](evidence/publication-check.json) · [Performance evidence](evidence/performance.json) · [Framework metrics](evidence/frameworks.json)
 
@@ -138,6 +140,14 @@ python -B local-source/workspace/output/newsroom/specialist_check.py --prepare-o
 The second command requires optional application dependencies, including pypdf and python-docx. The skill installer, `install-verfiy.ps1`, preserves a differing existing installation and verifies the copied bytes.
 
 Full specialist validation and the subsequent six fresh bilingual acceptance cases require an authorized normal-user environment with paid overages disabled and available included allowance. Use the original application environment or separately provision the packages in `requirements-local.txt`, LangGraph 1.3.6, and openai-codex and openai-codex-cli-bin 0.180.0. Use the existing local multilingual-e5-small cache and ChatGPT login. Keep credentials, environments, model weights and generated runs outside Git.
+
+Check model availability from the authenticated SDK environment first. This command lists compatibility for the three configured IDs without starting a model turn or saving an approval.
+
+```bash
+python -B local-source/workspace/output/newsroom/specialist_check.py --catalog-only
+```
+
+A compatible catalog does not verify live execution. If a specialist check fails, inspect the latest local run for `blocked.json`, `live_failure.json` or `failed_conditions.json`. Keep those diagnostics private. Approvals from the previous Terra analytics configuration cannot activate Luna.
 
 Only after confirming those controls:
 

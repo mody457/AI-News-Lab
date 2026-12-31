@@ -61,7 +61,7 @@ Live mode requires fresh specialist validation and included-only controls.
     python -B specialist_check.py --included-only-confirmed
     python -B app.py --sol --included-only-confirmed --policy specialists --no-browser
 
-LangGraph uses Sol for Orchestrator and Terra for Research, Analytics and Evidence.
+LangGraph requires Sol for Orchestrator, Terra for Research and Evidence, and GPT-6-Luna for Analytics.
 Python enforces RBAC, tool validation, citations, read-only SQL and data egress.
 Simple published date counts use authorized SQL with zero model calls.
 
