@@ -1,0 +1,17 @@
+{
+  "scope": "Clean Windows clone; Python 3.13; included-only live checks pending",
+  "offline_start": "passed with -I -S, excluding site packages",
+  "browser": [
+    "local bilingual passed",
+    "public static bilingual passed"
+  ],
+  "seed_records": 63,
+  "direct_security": "8/8 passed",
+  "application_regression": "5/5 with existing optional LangGraph dependencies",
+  "promptfoo": "blocked before execution: Node uv_os_get_passwd ENOMEM",
+  "preflight": "pinned SDK installed; app-server TransportClosedError before catalog",
+  "model_calls": 0,
+  "new_spending": 0,
+  "historical_metric_replay": "DeepEval ToolCorrectnessMetric 1.0 and Ragas ID precision/recall 1.0 on one saved development trace",
+  "skill": "format validated; global installation requires user-host write access"
+}

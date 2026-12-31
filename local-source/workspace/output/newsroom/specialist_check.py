@@ -61,6 +61,14 @@ def main():
 
 if __name__=='__main__':
     p=argparse.ArgumentParser()
-    p.add_argument('--included-only-confirmed',required=True,action='store_true')
-    p.parse_args()
-    main()
+    group=p.add_mutually_exclusive_group(required=True)
+    group.add_argument('--included-only-confirmed',action='store_true')
+    group.add_argument('--prepare-only',action='store_true')
+    if p.parse_args().prepare_only:
+        verify_freeze()
+        folder=HERE/'runs'/('specialist_prepare_'+secrets.token_hex(8))
+        folder.mkdir(parents=True)
+        path,cases=fixture(folder)
+        print('Fresh synthetic fixture prepared. No inference.',folder)
+    else:
+        main()

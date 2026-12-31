@@ -1,7 +1,7 @@
 # AI-News-Lab
 Run the full bilingual local application from the repository root with Python 3.13.
 The offline launcher uses the bundled Python dependencies and keyword retrieval.
-It requires no installation, model, internet access, credentials or original project.
+On Python 3.13 it requires no package installation, model, internet access, credentials or original project.
 Open the one-time loopback link printed by the launcher. Stop with Ctrl+C.
 
     python -I -S -B newsroom.py --no-browser
@@ -31,7 +31,11 @@ With the application Python environment, check the frozen acceptance inputs.
 
     python -B local-source/workspace/output/newsroom/publication_acceptance.py
 
-This checks the frozen inputs. It makes no live claim. Full specialist validation
+This checks the frozen inputs. It makes no live claim. Prepare a fresh mixed specialist fixture offline with the optional application dependencies, including pypdf and python-docx.
+
+    python -B local-source/workspace/output/newsroom/specialist_check.py --prepare-only
+
+The skill installer is install-verfiy.ps1. It checks for an existing installation, preserves a different version and verifies the copied bytes. Full specialist validation
 and the subsequent six fresh bilingual acceptance cases require an authorized
 normal-user environment with paid overages disabled and an available included allowance.
 Use the original application Python environment or separately provision the packages

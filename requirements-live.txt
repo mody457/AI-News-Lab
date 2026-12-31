@@ -1,0 +1,4 @@
+-r requirements-local.txt
+langgraph==1.3.6
+openai-codex==0.180.0
+openai-codex-cli-bin==0.180.0
