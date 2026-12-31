@@ -91,18 +91,120 @@ def test_live_failure_is_sanitized(tmp_path,status,code,category):
     report=json.loads(data)
     assert (report['http_status'],report['engine'],report['category'])==(status,'local',category)
 
-def test_sdk_overload_stops_before_retry():
-    site.addsitedir(str(a.SDK))
+def sdk_error(reason,will_retry=True):
     from openai_codex.generated.v2_all import ErrorNotification
-    error=ErrorNotification.model_validate(dict(threadId='t',turnId='u',willRetry=True,
-        error=dict(message='SENSITIVE_DIAGNOSTIC',codexErrorInfo='serverOverloaded')))
+    error=ErrorNotification.model_validate(dict(threadId='t',turnId='u',willRetry=will_retry,
+        error=dict(message='SENSITIVE_DIAGNOSTIC',codexErrorInfo=reason)))
+    return SimpleNamespace(method='error',payload=error)
+
+@pytest.mark.parametrize('reason,expected',[
+    ('serverOverloaded','serverOverloaded'),
+    ({'responseStreamDisconnected':{'httpStatusCode':None}},'responseStreamDisconnected'),
+])
+def test_sdk_recovers_once_on_the_same_turn(reason,expected):
+    site.addsitedir(str(a.SDK))
+    from openai_codex.generated.v2_all import TurnCompletedNotification,ItemCompletedNotification
+    item=ItemCompletedNotification.model_validate(dict(threadId='t',turnId='u',
+          completedAtMs=1,item=dict(id='i',type='agentMessage',text='recovered')))
+    done=TurnCompletedNotification.model_validate(dict(threadId='t',turn=dict(id='u',items=[],status='completed')))
     def stream():
-        yield SimpleNamespace(method='error',payload=error)
-        pytest.fail('Continued retry stream')
+        yield sdk_error(reason)
+        yield SimpleNamespace(method='item/completed',payload=item)
+        yield SimpleNamespace(method='turn/completed',payload=done)
     log={}
-    with pytest.raises(a.Refused) as err:a.collect(SimpleNamespace(id='u',stream=stream),log)
-    assert err.value.check=='sdk_error_event'
-    assert log==dict(reason='serverOverloaded',stage='provider_error',will_retry=True)
+    assert a.collect(SimpleNamespace(id='u',stream=stream),log).final_response=='recovered'
+    assert log==dict(stage='provider_recovery',stream_recovery=expected)
+
+@pytest.mark.parametrize('reason,will_retry,prior,allow_recovery,check',[
+    ('serverOverloaded',False,[],True,'sdk_error_event'),
+    ('serverOverloaded',True,['retry'],True,'sdk_error_event'),
+    ('serverOverloaded',True,[],False,'sdk_error_event'),
+    ('serverOverloaded',True,['answer'],True,'sdk_error_event'),
+    ({'responseStreamDisconnected':{'httpStatusCode':429}},True,[],True,'sdk_error_event'),
+    ('usageLimitExceeded',True,[],True,'sdk_error_event'),
+    ('unauthorized',True,[],True,'sdk_error_event'),
+    ('serverOverloaded',True,['retry','rerouted'],True,'provider_model_changed'),
+])
+def test_sdk_rejects_recovery_outside_policy(reason,will_retry,prior,allow_recovery,check):
+    site.addsitedir(str(a.SDK))
+    def stream():
+        for step in prior:
+            if step=='retry':
+                yield sdk_error('serverOverloaded')
+            elif step=='answer':
+                yield SimpleNamespace(method='item/agentMessage/delta',payload=None)
+            else:
+                yield SimpleNamespace(method='model/rerouted',payload=None)
+        yield sdk_error(reason,will_retry)
+        pytest.fail('Read past a blocked SDK event')
+    log={}
+    with pytest.raises(a.Refused) as err:
+        a.collect(SimpleNamespace(id='u',stream=stream),log,allow_recovery=allow_recovery)
+    assert err.value.check==check
+    assert 'SENSITIVE_DIAGNOSTIC' not in str(log)
+    assert ('stream_recovery' in log)==('retry' in prior)
+
+def test_mixed_specialists_recover_from_sol_overload(tmp_path):
+    from contextlib import contextmanager
+    from openai_codex import Thread
+    from openai_codex.generated.v2_all import TurnCompletedNotification,ItemCompletedNotification
+    from specialist_check import failed_conditions
+    path,cases=quality.fixture(tmp_path)
+    question,refs=cases[-1]
+    research=cases[0][0]
+    analytics=question[len(research)+1:]
+    replies=[
+        dict(tasks=[dict(delegate='Research',part=research,goals=['measurement']),
+                    dict(delegate='Analytics',part=analytics,goals=['count'])]),
+        dict(tool='search_news',query='coral gardens'),
+        dict(tool='count_news',status='Published',start_date='2027-01-01',end_date='2027-02-01'),
+        dict(tool='cite',claims=[
+            dict(evidence='T1E1',field='measurement',value=refs[0][1]),
+            dict(evidence='A2',field='count',value='2')]),
+    ]
+    models=[]
+    def turn(_thread,_message,*,model,**kwargs):
+        index=len(models)
+        models.append(model)
+        turn_id=str(index)
+        item=ItemCompletedNotification.model_validate(dict(threadId='t',turnId=turn_id,
+            completedAtMs=1,item=dict(id='i',type='agentMessage',text=json.dumps(replies[index]))))
+        done=TurnCompletedNotification.model_validate(dict(threadId='t',
+            turn=dict(id=turn_id,items=[],status='completed')))
+        def stream():
+            if index==0:
+                error=sdk_error('serverOverloaded')
+                error.payload.turn_id=turn_id
+                yield error
+            yield SimpleNamespace(method='item/completed',payload=item)
+            yield SimpleNamespace(method='turn/completed',payload=done)
+        return SimpleNamespace(id=turn_id,stream=stream)
+
+    client=Mock()
+    def thread_start(params):
+        return SimpleNamespace(model_dump=lambda **kw:dict(
+            thread=dict(id='t',ephemeral=True,modelProvider='openai'),
+            model=params['model'],modelProvider='openai',approvalPolicy='never',
+            sandbox=dict(type='readOnly',networkAccess=False),instructionSources=[]))
+    client.thread_start.side_effect=thread_start
+    @contextmanager
+    def simulated(confirmed):
+        assert confirmed is True
+        yield a.Sol(client,'test-only',dict(a.APPROVED_MODELS))
+
+    original_create=app.create
+    def keyword_app(employee,port,semantic,pilot):
+        return original_create(employee,port,False,pilot)
+    with patch.object(a,'session',simulated),patch.object(a,'HERE',tmp_path),patch.object(
+            a,'quota'),patch.object(Thread,'turn',turn),patch.object(app,'create',keyword_app),patch(
+            'frameworks.enable_local_tracing',return_value=None):
+        report=quality.pilot_run(tmp_path,'specialists',(path,[(question,refs)]))
+    row,=json.loads((tmp_path/'live.json').read_text(encoding='utf8'))
+    assert row['trace']['calls'][0]['stream_recovery']=='serverOverloaded'
+    assert client.thread_start.call_count==4
+    assert models==['gpt-6.2-sol','gpt-6.1-terra','gpt-6-luna','gpt-6.1-terra']
+    assert failed_conditions(report,row,a.routes(a.APPROVED_MODELS,'specialists'))==[]
+
 
 def test_sdk_success_stream():
     site.addsitedir(str(a.SDK))

@@ -147,7 +147,7 @@ Check model availability from the authenticated SDK environment first. This comm
 python -B local-source/workspace/output/newsroom/specialist_check.py --catalog-only
 ```
 
-A compatible catalog does not verify live execution. If a specialist check fails, inspect the latest local run for `blocked.json`, `live_failure.json` or `failed_conditions.json`. Keep those diagnostics private. Approvals from the previous Terra analytics configuration cannot activate Luna.
+Live validation still requires an authenticated run. During a request, the SDK can recover once from a reported overload or early stream disconnect when it signals that it will retry. Recovery stays on the same SDK turn and model. A second failure, a model substitution, or a billing or authorization error stops the request. If a specialist check fails, inspect the latest local run for `blocked.json`, `live_failure.json` or `failed_conditions.json`. Keep those diagnostics private. Approvals from the previous Terra analytics configuration cannot activate Luna.
 
 Only after confirming those controls:
 

@@ -114,13 +114,22 @@ def catalog_rows(client):
                                            response_model=ModelListResponse))
     raise Refused()
 
-def collect(handle,record):
-    # Same collector as pinned TurnHandle.run, with a fail-fast guard before
-    # SDK collection could swallow a retry notification until the hard deadline.
+RECOVERABLE_PROVIDER_ERRORS = frozenset({'serverOverloaded','responseStreamDisconnected'})
+
+def collect(handle,record,allow_recovery=True):
+    """Allow one SDK-announced recovery before answer text on the same turn."""
     from openai_codex._run import _collect_turn_result
     stream=handle.stream()
     def checked():
+        recovery_available=allow_recovery
+        answer_started=False
         for event in stream:
+            if event.method=='item/agentMessage/delta':
+                answer_started=True
+            elif event.method=='item/completed':
+                item=v2.as_wire(event.payload)['item']
+                if item.get('type')=='agentMessage':
+                    answer_started=True
             if event.method=='model/rerouted':
                 record['stage']='rerouted'
                 require(False,'provider_model_changed')
@@ -128,8 +137,20 @@ def collect(handle,record):
                 payload=v2.as_wire(event.payload)
                 info=(payload.get('error') or {}).get('codexErrorInfo')
                 kind=info if isinstance(info,str) else next(iter(info),'') if isinstance(info,dict) else ''
+                will_retry=payload.get('willRetry') is True
+                details=info.get(kind) if isinstance(info,dict) else None
+                upstream_status=details.get('httpStatusCode') if isinstance(details,dict) else None
+                if (recovery_available and not answer_started and will_retry
+                        and kind in RECOVERABLE_PROVIDER_ERRORS
+                        and upstream_status in (None,408,500,502,503,504)):
+                    # The app server owns backoff. Keep reading this handle without
+                    # starting another turn, switching models or replaying the graph.
+                    recovery_available=False
+                    record['stream_recovery']=kind
+                    record['stage']='provider_recovery'
+                    continue
                 record['stage']='provider_error'
-                record['will_retry']=payload.get('willRetry') is True
+                record['will_retry']=will_retry
                 record['reason']=kind if kind in ('serverOverloaded','usageLimitExceeded','unauthorized',
                     'httpConnectionFailed','responseStreamDisconnected','contextWindowExceeded') else 'other'
                 require(False,'sdk_error_event')
@@ -198,7 +219,8 @@ class Sol:
             handle=Thread(self.client,thread['id']).turn(
                 ExternalMessage(tool_name=v2.EXTERNAL_NAME,content=raw),output_schema=output_schema(role,data),
                 approval_mode=ApprovalMode.deny_all,model=model,effort='low',turn_service_tier='default')
-            turn=collect(handle,record)
+            allow_recovery=not any('stream_recovery' in call for call in self.calls)
+            turn=collect(handle,record,allow_recovery=allow_recovery)
             counts=v2.as_wire(turn.usage) if turn.usage else {}
             usage=counts.get('total') or counts.get('last') or {}
             for k in ('inputTokens','cachedInputTokens','outputTokens'):
@@ -359,7 +381,7 @@ def run(tools,q,decide,semantic,events,span=None):
     return graph_run(tools,q,decide,semantic,events,span)
 
 class Pilot:
-    """One process per trusted employee. No automatic retry or alternate provider."""
+    """One process per trusted employee. No new turn or provider for recovery."""
     def __init__(self,confirmed,turn_limit=18,tracing=None,approved_sha256=None,policy="specialists"):
         self.policy=policy
         self.reserve=0
@@ -433,7 +455,9 @@ class Pilot:
                 record['status']='unsupported'
                 raise
             except Exception as exc:
-                provider=any(c.get('stage')=='provider_error' for c in record['calls']) or not isinstance(exc,Refused)
+                provider=(any(c.get('stage') in ('provider_error','rerouted') for c in record['calls'])
+                          or getattr(exc,'check',None)=='provider_model_changed'
+                          or not isinstance(exc,Refused))
                 # Request validation is recoverable. Provider or unclassified failures stop further SDK work.
                 self.stopped=provider
                 record['error']=type(exc).__name__
