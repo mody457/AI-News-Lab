@@ -1,79 +1,59 @@
-# News Lab
-Bilingual synthetic newsroom demo and local application source.
+# AI-News-Lab
+Run the full bilingual local application from the repository root with Python 3.13.
+The offline launcher uses the bundled Python dependencies and keyword retrieval.
+It requires no installation, model, internet access, credentials or original project.
+Open the one-time loopback link printed by the launcher. Stop with Ctrl+C.
 
-## Public demo
-The public directory contains 63 published synthetic articles, keyword search,
-source excerpts, bookmarks, and date statistics. It runs in the browser.
-The interface labels this mode Public demo. Run from this folder using Python 3.
+    python -I -S -B newsroom.py --no-browser
 
-    python -m http.server 8080 --directory public
+The publication seed is a fresh SQLite database built from the 63 published synthetic
+articles in public/archive.json. The database contains two synthetic launcher identities,
+no draft or confidential articles, and no historical employee assignments.
+The original frozen database fingerprint is retained for provenance.
+publication.lock.json pins the publication seed and the frozen backend source.
 
-Open http://localhost:8080. Select this folder as the Vercel project root.
-vercel.json selects public as static output. Review account billing before publishing.
+## Public Vercel demo
+Use this repository root as the Vercel project root. vercel.json selects public as
+the static output. The demo offers bilingual browser search, excerpts, sources and
+date counts. Run it locally with the Python standard library.
 
-## Verified local application
-local-source preserves application and frozen backend source.
-Restore it into the existing authorized AI-News-Lab repository.
-Retain its Python environment, embeddings cache, SQLite archive,
-Codex SDK environment and authentication outside this public package.
+    python -I -S -m http.server 8080 --bind 127.0.0.1 --directory public
 
-    python -B workspace/output/newsroom/app.py --no-browser
+Open http://127.0.0.1:8080. The full local application adds employee sessions,
+SQL authorization, evidence verification and optional Codex agent execution.
 
-Live mode requires fresh specialist validation and included-only controls.
+## Verification and live access
+Exercise both launchers and verify the seed and manifest from the repository root.
 
-    Set-Location workspace/output/newsroom
-    python -B specialist_check.py --included-only-confirmed
-    python -B app.py --sol --included-only-confirmed --policy specialists --no-browser
+    python -I -S -B verify_publication.py
 
-LangGraph uses Sol for Orchestrator and Terra for Research, Analytics and Evidence.
-Python enforces RBAC, tool validation, citations, read-only SQL and data egress.
-Simple published date counts use authorized SQL with zero model calls.
+With the application Python environment, check the frozen acceptance inputs.
 
-## Limits
-Local source requires the original approved runtime assets.
-This export excludes authentication, employee sessions, private records,
-model weights and raw execution logs. Public demo has browser search and excerpts.
-Evidence contains executed checks and known limitations.
+    python -B local-source/workspace/output/newsroom/publication_acceptance.py
 
+This checks the frozen inputs. It makes no live claim. Full specialist validation
+and the subsequent six fresh bilingual acceptance cases require an authorized
+normal-user environment with paid overages disabled and an available included allowance.
+Use the original application Python environment or separately provision the packages
+in requirements-local.txt, LangGraph 1.3.6, and openai-codex and openai-codex-cli-bin
+0.180.0. Use the existing local multilingual-e5-small cache and ChatGPT login.
+Keep credentials, local environments, model weights and generated runs outside Git.
+No command installs a model or buys credits.
 
-## Executed verification
-See evidence/verification.json for measured scope and blockers.
-136 Pytest tests and 24 subtests passed.
-Local and static Chromium workflows passed in English and Arabic, including mobile.
-DeepEval tool-name correctness and Ragas source-ID precision/recall each scored 1.0
-on one previously saved mixed live development trace.
-Promptfoo was blocked before execution by Node os.userInfo in the Codex sandbox.
-The eight underlying deterministic synthetic security checks passed directly.
-Model judges and fresh independent live acceptance remain unexecuted.
+    python -B local-source/workspace/output/newsroom/specialist_check.py --included-only-confirmed
+    python -B local-source/workspace/output/newsroom/publication_acceptance.py --live --included-only-confirmed
 
-Host verification from the existing original repository:
+Run the first live command successfully before the second. These are conditional
+host commands. The SDK verifies the catalog, thread sandbox, account and allowance.
+Execution stops when a required control or model is unavailable. Both write
+to unique ignored run folders. The acceptance key stays outside model inputs.
 
-    powershell -NoProfile -File workspace/output/newsroom/final_verify.ps1
-
-Add -Live -IncludedOnlyConfirmed only after verifying subscription and overage controls.
-This adds the controlled specialist development smoke. It consumes included turns.
-The application source fingerprints changed, so live activation requires fresh validation.
-
-## Runtime setup
-The original local environment requires Python 3.13, its existing installed
-CPU embeddings and Codex SDK. requirements-local.txt records the tested system package
-versions and requirements-eval.txt records metric-worker versions.
-Keep the SDK in its existing isolated environment and LangGraph in .qa.
-Avoid installing metric dependencies into the application interpreter.
-The source export intentionally omits the SQLite database and authentication.
-It restores into the original authorized repository and is not a standalone local installation.
-
-## Changes
-app.py adds a bounded authorized SQL fast path, session conversation identity,
-favicon serving and sanitized response categories.
-sol_agents.py keeps expected request validation recoverable and exposes completed SDK
-execution metadata. Unclassified and provider failures still stop further SDK work.
-ui adds a bilingual session chat, citations, history, sticky composer and demo hook.
-Tests and the offline verification script cover the changed paths.
-The architecture, authorization SQL, database and frozen backend remain in use.
-
-## Remaining delivery gates
-Fresh independent live acceptance requires a working normal-user SDK and included allowance.
-Production employee identity still comes from a trusted launcher.
-Public demo is ready for static hosting review. GitHub publishing and Vercel deployment
-have not been performed. Review the manifest and account settings before publication.
+## Contents
+architecture.md and architecture.mmd describe the application. evidence contains
+historical verification scope and screenshots. offline-libs contains pure Python
+Flask 3.1.0, Werkzeug 3.1.3, Jinja2 3.1.6, MarkupSafe 3.0.2, itsdangerous 2.2.0,
+blinker 1.9.0, Click 8.5.0 and colorama 0.4.6 with their distribution licenses.
+The optional online runtime has separate dependencies. Historical development scripts
+in local-source may require original lab test fixtures. The publication checks use the
+public seed. Production SSO and internet-facing employee authentication are outside
+the local pilot. No remote repository or deployment is created by these commands.

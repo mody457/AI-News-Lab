@@ -2,7 +2,7 @@
 import argparse,json,secrets
 from archive import HERE
 from quality import fixture,pilot_run,save
-from audit_holdout import hashes,verify_freeze
+from publication_gate import hashes,verify_freeze
 from sol_agents import session,routes,POLICIES
 
 def failed_conditions(report,row,routing):
@@ -34,7 +34,7 @@ def validated(routing):
 def main():
     verify_freeze()
     folder=HERE/'runs'/('specialists_'+secrets.token_hex(8))
-    folder.mkdir()
+    folder.mkdir(parents=True)
     print(folder,flush=True)
     try:
         with session(True) as runtime:

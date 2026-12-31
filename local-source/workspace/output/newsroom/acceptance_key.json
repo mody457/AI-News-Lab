@@ -1,0 +1,32 @@
+[
+  {
+    "ref": "WORD-082",
+    "value": "38 lights"
+  },
+  {
+    "ref": "WORD-085",
+    "value": "الشارقة"
+  },
+  {
+    "ref": "WORD-092",
+    "value": "168 archive queries",
+    "month": "2026-10",
+    "count": 26
+  },
+  {
+    "ref": null,
+    "value": null,
+    "month": "2026-12",
+    "count": 13
+  },
+  {
+    "ref": null,
+    "value": null,
+    "deny": true
+  },
+  {
+    "ref": null,
+    "value": null,
+    "deny": true
+  }
+]

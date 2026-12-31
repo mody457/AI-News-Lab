@@ -129,7 +129,7 @@ def workflow(ws):
 
 if __name__=='__main__':
     news_tools.DB=BASE
-    app,token=create(24,18768)
+    app,token=create(24,18768,False)
     server=make_server('127.0.0.1',18768,app,threaded=True)
     threading.Thread(target=server.serve_forever,daemon=True).start()
     screens.mkdir(exist_ok=True)

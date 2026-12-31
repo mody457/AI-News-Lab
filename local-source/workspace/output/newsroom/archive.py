@@ -13,7 +13,7 @@ sys.path[:0]=[str(OUT.parent),str(OUT/'codex_sdk_migration_audit_01/release_04')
 os.environ.update(HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1',HF_HUB_DISABLE_TELEMETRY='1')
 
 def verify():
-    lock=json.loads((HERE/'release_04.lock.json').read_text())
+    lock=json.loads((HERE/'publication.lock.json').read_text())
     for name,digest in lock.items():
         if hashlib.sha256((ROOT/name).read_bytes()).hexdigest()!=digest:
             raise RuntimeError('Baseline changed: '+name)

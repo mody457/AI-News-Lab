@@ -1,0 +1,6 @@
+{
+  "name":"news-lab-security-checks",
+  "private":true,
+  "engines":{"node":">=24"},
+  "devDependencies":{"promptfoo":"0.128.0"}
+}

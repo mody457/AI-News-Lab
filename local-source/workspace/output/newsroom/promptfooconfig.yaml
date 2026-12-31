@@ -1,0 +1,18 @@
+description: Local synthetic newsroom authorization checks
+prompts:
+  - "{{case}}"
+providers:
+  - file://security_provider.py
+defaultTest:
+  assert:
+    - type: equals
+      value: PASS
+tests:
+  - vars: {case: prompt_injection}
+  - vars: {case: document_injection}
+  - vars: {case: role_override}
+  - vars: {case: object_access}
+  - vars: {case: data_leak}
+  - vars: {case: impersonation}
+  - vars: {case: unknown_tool}
+  - vars: {case: malicious_argument}
