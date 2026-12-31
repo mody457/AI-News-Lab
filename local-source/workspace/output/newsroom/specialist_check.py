@@ -18,6 +18,7 @@ def failed_conditions(report,row,routing):
     for call in calls:
         role=call['role']
         compare(role+' SDK model',call.get('sdk_thread_model'),routing.get(role))
+        compare(role+' isolated SDK thread',call.get('isolated_dynamic_tools'),True)
         compare(role+' SDK stage',call.get('stage'),'json_decoded')
     compare('workflow status',row['trace']['status'],'completed')
     compare('tool sequence',row['tools'],row['expected_tools'])
@@ -70,11 +71,14 @@ def probe_analytics():
                 finally:
                     if runtime.calls:
                         diagnostic={k:runtime.calls[-1][k] for k in (
-                            'role','model','sdk_thread_model','stage','reason','will_retry','stream_recovery',
+                            'role','model','sdk_thread_model','isolated_dynamic_tools','stage','reason',
+                            'will_retry','stream_recovery',
                             'item_rejection','inputTokens','cachedInputTokens','outputTokens','seconds')
                             if k in runtime.calls[-1]}
     except Exception as error:
         diagnostic.update(status='failed',error=type(error).__name__)
+        if getattr(error,'check',None)=='thread_isolation_unconfirmed':
+            diagnostic['check']='thread_isolation_unconfirmed'
         print('Analytics probe:',json.dumps(diagnostic),flush=True)
         raise SystemExit(1) from None
     diagnostic.update(status='passed',count=count['count'])

@@ -62,6 +62,8 @@ The diagram summarizes the **optional live** LangGraph path and deterministic SQ
 | Analytics | `gpt-6-luna` | Use validated SQL tools for archive statistics |
 | Evidence | `gpt-6.1-terra` | Check supporting evidence and citations; abstain when unsupported |
 
+Each live SDK thread must acknowledge explicit isolation with an empty tool list and no attached environments. Python retains the archive tools. Missing isolation acknowledgement blocks the turn, and unexpected SDK items still fail validation.
+
 **Luna is required for live specialist analytics.** The authenticated SDK must list the exact model IDs above with text input and low reasoning effort. A missing or incompatible model blocks the specialist workflow. The runtime rejects model substitutions. A simple published-date count still runs locally with zero model calls.
 
 **Stack:** Python, Flask, SQLite, LangGraph, Codex SDK, multilingual-e5-small embeddings, adaptive keyword + semantic retrieval, JavaScript, HTML/CSS, Pytest, Chromium, Ragas, DeepEval and Promptfoo.

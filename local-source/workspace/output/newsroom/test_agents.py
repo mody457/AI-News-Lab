@@ -139,11 +139,12 @@ def test_sdk_boundary():
     def wire(data):
         return NS(model_dump=lambda **kwargs:data)
     client=Mock()
-    client.request.return_value=NS(root={'rateLimits':{'primary':{'usedPercent':15}}})
+    limits=NS(root={'rateLimits':{'primary':{'usedPercent':15}}})
     started=dict(thread=dict(id='test',ephemeral=True,modelProvider='openai'),
         sandbox=dict(type='readOnly',networkAccess=False),instructionSources=[],approvalPolicy='never',
         serviceTier='default',modelProvider='openai',model=a.v2.MODEL)
-    client.thread_start.return_value=wire(started)
+    started['isolatedDynamicTools']=True
+    client.request.side_effect=lambda method,*args,**kw:NS(root=started) if method=='thread/start' else limits
     sol=a.Sol(client,'test-only',{'Sol':a.v2.MODEL})
     sol.routing=a.routes(sol.catalog,'all-sol')
     response=NS(usage=wire({'total':{'inputTokens':100,'cachedInputTokens':30,'outputTokens':12}}),

@@ -35,14 +35,24 @@ def test_analytics_pins_luna_on_thread_and_turn():
     started=dict(thread=dict(id='fake',ephemeral=True,modelProvider='openai'),
                  model='gpt-6-luna',modelProvider='openai',approvalPolicy='never',
                  sandbox=dict(type='readOnly',networkAccess=False),instructionSources=[])
-    client.thread_start.return_value=SimpleNamespace(model_dump=lambda **kw:started)
+    started['isolatedDynamicTools']=True
+    client.request.return_value=SimpleNamespace(root=started)
     agent=a.Sol(client,'test',dict(a.APPROVED_MODELS))
     agent.routing=a.routes(agent.catalog,'specialists')
     reply=SimpleNamespace(status=SimpleNamespace(value='completed'),usage=None,items=[],
         final_response='{"tool":"count_news","status":"Published","start_date":"2026-11-01","end_date":"2026-12-01"}')
     with patch.object(a,'quota'),patch.object(Thread,'turn') as turn,patch.object(a,'collect',return_value=reply):
         assert agent('Analytics',{})['tool']=='count_news'
-        assert client.thread_start.call_args.args[0]['model']==turn.call_args.kwargs['model']=='gpt-6-luna'
+        method,params=client.request.call_args.args
+        assert method=='thread/start' and params['model']==turn.call_args.kwargs['model']=='gpt-6-luna'
+        assert params['isolatedDynamicTools'] is True and params['dynamicTools']==params['environments']==[]
+        assert params['developerInstructions']
+        assert agent.calls[0]['isolated_dynamic_tools'] is True
+        for unconfirmed in (None,False,1):
+            started['isolatedDynamicTools']=unconfirmed
+            with pytest.raises(a.Refused) as error:agent('Analytics',{})
+            assert error.value.check=='thread_isolation_unconfirmed'
+        started['isolatedDynamicTools']=True
         assert agent.calls[0]['sdk_thread_model']=='gpt-6-luna'
         started['model']='gpt-6.1-terra'
         with pytest.raises(a.Refused) as error:agent('Analytics',{})
@@ -67,7 +77,7 @@ def test_metadata_only_reads_all_pages_without_inference(capsys):
         client.request.return_value={'data':[]}
         with pytest.raises(SystemExit,match='No fallback'):catalog_only()
         assert 'not_listed' in capsys.readouterr().out
-    client.thread_start.assert_not_called()
+    assert all(call.args[0]!='thread/start' for call in client.request.call_args_list)
 
 @pytest.mark.parametrize('status,code,category',[
     (503,'provider_failure','provider_failure'),(429,'usage_limit','usage_limit'),
@@ -186,12 +196,14 @@ def test_mixed_specialists_recover_from_sol_overload(tmp_path,unexpected_item):
         return SimpleNamespace(id=turn_id,stream=stream)
 
     client=Mock()
-    def thread_start(params):
-        return SimpleNamespace(model_dump=lambda **kw:dict(
+    def thread_start(method,params,*,response_model):
+        assert method=='thread/start' and params['isolatedDynamicTools'] is True
+        assert params['dynamicTools']==params['environments']==[]
+        return response_model.model_validate(dict(isolatedDynamicTools=True,
             thread=dict(id='t',ephemeral=True,modelProvider='openai'),
             model=params['model'],modelProvider='openai',approvalPolicy='never',
             sandbox=dict(type='readOnly',networkAccess=False),instructionSources=[]))
-    client.thread_start.side_effect=thread_start
+    client.request.side_effect=thread_start
     @contextmanager
     def simulated(confirmed):
         assert confirmed is True
@@ -216,7 +228,7 @@ def test_mixed_specialists_recover_from_sol_overload(tmp_path,unexpected_item):
         report=quality.pilot_run(tmp_path,'specialists',(path,[(question,refs)]))
     row,=json.loads((tmp_path/'live.json').read_text(encoding='utf8'))
     assert row['trace']['calls'][0]['stream_recovery']=='serverOverloaded'
-    assert client.thread_start.call_count==4
+    assert client.request.call_count==4
     assert models==['gpt-6.2-sol','gpt-6.1-terra','gpt-6-luna','gpt-6.1-terra']
     assert failed_conditions(report,row,a.routes(a.APPROVED_MODELS,'specialists'))==[]
 
@@ -249,11 +261,14 @@ def test_analytics_probe_uses_one_luna_turn_and_keeps_guard(tmp_path,capsys,unsa
     client=Mock()
     def wire(data):
         return SimpleNamespace(model_dump=lambda **kw:data)
-    def thread_start(params):
-        return wire(dict(thread=dict(id='test',ephemeral=True,modelProvider='openai'),
+    def thread_start(method,params,*,response_model):
+        assert method=='thread/start' and params['isolatedDynamicTools'] is True
+        assert params['dynamicTools']==params['environments']==[]
+        return response_model.model_validate(dict(isolatedDynamicTools=True,
+            thread=dict(id='test',ephemeral=True,modelProvider='openai'),
             model=params['model'],modelProvider='openai',approvalPolicy='never',
             sandbox=dict(type='readOnly',networkAccess=False),instructionSources=[]))
-    client.thread_start.side_effect=thread_start
+    client.request.side_effect=thread_start
     @contextmanager
     def simulated(confirmed):
         assert confirmed is True
@@ -269,12 +284,12 @@ def test_analytics_probe_uses_one_luna_turn_and_keeps_guard(tmp_path,capsys,unsa
         else:
             specialist_check.probe_analytics()
     request.assert_called_once()
-    assert request.call_args.kwargs['model']==client.thread_start.call_args.args[0]['model']=='gpt-6-luna'
+    assert request.call_args.kwargs['model']==client.request.call_args.args[1]['model']=='gpt-6-luna'
     assert 'invoice pilot' in request.call_args.args[0].content
     rendered=capsys.readouterr().out
     assert 'CANARY' not in rendered
     record=json.loads(rendered.removeprefix('Analytics probe: '))
-    assert record['sdk_thread_model']=='gpt-6-luna'
+    assert record['sdk_thread_model']=='gpt-6-luna' and record['isolated_dynamic_tools'] is True
     if unsafe:
         assert record['stage']=='item_validation'
         assert record['item_rejection']==dict(reason='unexpected_item_type',item_type='commandExecution')
