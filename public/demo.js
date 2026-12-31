@@ -17,6 +17,19 @@ window.demoAPI=async(action,data={})=>{
  return {total:found.length,items:found.slice((data.page||0)*12,(data.page||0)*12+12)}
  }
  if(action==='ask'){
+ const question=norm(String(data.question||'')).replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)-(d.charCodeAt(0)>=0x6f0?0x6f0:0x660))).trim()
+ const archiveCount=/\b(?:how many|number of|count(?: of)?)\s+(?:the\s+)?(?:published\s+(?:news\s+)?articles?|articles?\s+(?:were\s+)?published)\b/.test(question)||/(?:كم\s+(?:عدد\s+)?|عدد\s+)(?:ال)?(?:اخبار|مقالات)(?:\s+المنشورة|\s+نشرت)/.test(question)
+ if(archiveCount){
+ const months=[['january','يناير'],['february','فبراير'],['march','مارس'],['april','ابريل'],['may','مايو'],['june','يونيو'],['july','يوليو'],['august','اغسطس'],['september','سبتمبر'],['october','اكتوبر'],['november','نوفمبر'],['december','ديسمبر']]
+ const hits=months.map((names,i)=>names.some(n=>new RegExp('(?:^|[\\s,،])'+n+'(?=$|[\\s,،؟?])').test(question))?i:-1).filter(i=>i>=0)
+ const years=[...question.matchAll(/\b(20\d{2})\b/g)].map(m=>Number(m[1]))
+ const ar=/[\u0600-\u06ff]/.test(question)
+ const simpleCount=/^(?:how many (?:published (?:news )?articles?|articles? (?:were )?published)|(?:the )?(?:number|count) of published (?:news )?articles?)\s+(?:in|during|for)\s+[a-z]+\s+20\d{2}[?.!]*$/.test(question)||/^(?:كم\s+(?:عدد\s+)?|عدد\s+)(?:ال)?(?:اخبار|مقالات)(?:\s+المنشورة|\s+نشرت)\s+في\s+[\u0600-\u06ff]+\s+20\d{2}[؟?.!]*$/.test(question)
+ if(!simpleCount||hits.length!==1||years.length!==1)return {engine:'local',supported:false,clarify:true,items:[],answer:ar?'حدد شهراً وسنة واحدة، أو استخدم التحليلات لنطاق تاريخ مخصص.':'Specify one month and year, or use Analytics for a custom date range.'}
+ const year=years[0],month=hits[0],start=year+'-'+String(month+1).padStart(2,'0')+'-01',end=new Date(Date.UTC(year,month+1,0)).toISOString().slice(0,10)
+ const audit=await window.demoAPI('count',{status:'Published',start,end})
+ return {engine:'local',supported:true,items:[],audit,answer:ar?'عدد الأخبار المنشورة حسب التاريخ المسجل هو '+audit.count+'. عدد السجلات بلا تاريخ: '+audit.visible_records_with_unknown_date+'.':'The count of published articles by stored date is '+audit.count+'. Undated records excluded: '+audit.visible_records_with_unknown_date+'.'}
+ }
  const terms=norm(data.question).split(/\s+/).filter(s=>s.length>3&&!['what','where','which','many','were','about','please','report','articles'].includes(s))
  const found=rows.map(r=>({r,score:terms.filter(s=>norm(r.title).includes(s)).length})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,3).map(x=>x.r)
  return {engine:'demo',supported:found.length>0,items:found,answer:found.length?found.map(r=>r.content+' ['+r.sources[0]+']').join('\n\n'):'No matching evidence / لا توجد أدلة مطابقة'}

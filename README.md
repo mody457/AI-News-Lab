@@ -4,9 +4,9 @@
 
 News Lab helps journalists find facts in an archive, trace answers back to their sources, and calculate publication statistics without guessing. It demonstrates a multi-agent AI architecture with permission-aware retrieval, structured SQL tools and evidence validation.
 
-[Product screenshots](#product-preview) · [Architecture](#architecture) · [Evaluation](#evaluation) · [Run locally](#run-locally)
+[Try the demo](https://ai-news-lab.vercel.app/) · [Product screenshots](#product-preview) · [Architecture](#architecture) · [Evaluation](#evaluation) · [Run locally](#run-locally)
 
-> **Public demo:** the browser-only edition is prepared for Vercel. A public URL will be added after deployment is verified. The screenshots below show the working local application, not a hosted live AI service.
+> **[Open the public demo →](https://ai-news-lab.vercel.app/)** — no account or API key required. The hosted edition provides browser-based search, source excerpts and date statistics on synthetic published records. It does not run the live AI agents. The screenshots below show the working local application.
 
 ## Product preview
 
