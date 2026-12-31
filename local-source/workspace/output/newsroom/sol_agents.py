@@ -187,6 +187,34 @@ def session(confirmed):
         quota(client)
         yield Sol(client,directory,catalog)
 
+def item_rejection(items,raw):
+    """Describe a failed frozen SDK item check without copying any item body."""
+    known_types=(
+        'hookPrompt','plan','commandExecution','fileChange','mcpToolCall',
+        'dynamicToolCall','collabAgentToolCall','subAgentActivity','webSearch',
+        'imageView','sleep','fileId','result','enteredReviewMode','exitedReviewMode',
+        'contextCompaction')
+    for item in items:
+        wire=v2.as_wire(item)
+        kind=wire.get('type')
+        if kind in v2.SAFE_ITEMS:
+            continue
+        if kind!='functionCallOutput':
+            return dict(reason='unexpected_item_type',
+                        item_type=kind if kind in known_types else 'unknown')
+        if wire.get('name')!=v2.EXTERNAL_NAME:
+            reason='external_name_mismatch'
+        elif wire.get('isSteer') is True:
+            reason='unexpected_external_steer'
+        elif wire.get('output')!=raw:
+            reason='external_output_mismatch'
+        else:
+            continue
+        output=wire.get('output')
+        shape='text' if isinstance(output,str) else 'content_list' if isinstance(output,list) else 'other'
+        return dict(reason=reason,item_type='functionCallOutput',output_shape=shape)
+    return dict(reason='repeated_external_delivery',item_type='functionCallOutput')
+
 class Sol:
     def __init__(self,client,directory,catalog):
         self.catalog=catalog
@@ -228,7 +256,11 @@ class Sol:
             record['stage']='turn_status'
             require(turn.status.value=='completed','turn_not_completed')
             record['stage']='item_validation'
-            v2.validate_items(turn.items,raw)
+            try:
+                v2.validate_items(turn.items,raw)
+            except v2.Blocked:
+                record['item_rejection']=item_rejection(turn.items,raw)
+                raise
             record['stage']='post_turn_quota'
             quota(self.client)
             record['stage']='response_validation'

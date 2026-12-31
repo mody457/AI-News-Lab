@@ -149,6 +149,14 @@ python -B local-source/workspace/output/newsroom/specialist_check.py --catalog-o
 
 Live validation still requires an authenticated run. During a request, the SDK can recover once from a reported overload or early stream disconnect when it signals that it will retry. Recovery stays on the same SDK turn and model. A second failure, a model substitution, or a billing or authorization error stops the request. If a specialist check fails, inspect the latest local run for `blocked.json`, `live_failure.json` or `failed_conditions.json`. Keep those diagnostics private. Approvals from the previous Terra analytics configuration cannot activate Luna.
 
+For an Analytics failure at the SDK item check, isolate Luna with one SDK turn after confirming included-only billing:
+
+```bash
+python -B local-source/workspace/output/newsroom/specialist_check.py --probe-analytics --included-only-confirmed
+```
+
+The probe uses a fixed published-date question. It reports the SDK model, stage, and any rejected item type without saving item contents. This is a component check. Live specialist approval still requires the mixed workflow.
+
 Only after confirming those controls:
 
 ```bash

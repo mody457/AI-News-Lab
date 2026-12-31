@@ -136,7 +136,7 @@ def pilot_run(folder,policy='all-sol',development=None):
                     if failed.get('calls'):
                         call=failed['calls'][-1]
                         info.update(role=call['role'],stage=call.get('stage','sdk_call'))
-                        info.update({k:call[k] for k in ('model','reason','will_retry','stream_recovery','seconds') if k in call})
+                        info.update({k:call[k] for k in ('model','reason','will_retry','stream_recovery','item_rejection','seconds') if k in call})
                 save(folder/'live_failure.json',info)
                 print('Live failure:',json.dumps(info,ensure_ascii=False),flush=True)
                 if response.status_code==409:raise Conflict()

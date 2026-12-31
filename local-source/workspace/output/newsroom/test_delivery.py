@@ -144,7 +144,8 @@ def test_sdk_rejects_recovery_outside_policy(reason,will_retry,prior,allow_recov
     assert 'SENSITIVE_DIAGNOSTIC' not in str(log)
     assert ('stream_recovery' in log)==('retry' in prior)
 
-def test_mixed_specialists_recover_from_sol_overload(tmp_path):
+@pytest.mark.parametrize('unexpected_item',[False,True])
+def test_mixed_specialists_recover_from_sol_overload(tmp_path,unexpected_item):
     from contextlib import contextmanager
     from openai_codex import Thread
     from openai_codex.generated.v2_all import TurnCompletedNotification,ItemCompletedNotification
@@ -176,6 +177,10 @@ def test_mixed_specialists_recover_from_sol_overload(tmp_path):
                 error=sdk_error('serverOverloaded')
                 error.payload.turn_id=turn_id
                 yield error
+            if index==2 and unexpected_item:
+                plan=ItemCompletedNotification.model_validate(dict(threadId='t',turnId=turn_id,
+                    completedAtMs=2,item=dict(id='plan',type='plan',text='CANARY')))
+                yield SimpleNamespace(method='item/completed',payload=plan)
             yield SimpleNamespace(method='item/completed',payload=item)
             yield SimpleNamespace(method='turn/completed',payload=done)
         return SimpleNamespace(id=turn_id,stream=stream)
@@ -198,12 +203,84 @@ def test_mixed_specialists_recover_from_sol_overload(tmp_path):
     with patch.object(a,'session',simulated),patch.object(a,'HERE',tmp_path),patch.object(
             a,'quota'),patch.object(Thread,'turn',turn),patch.object(app,'create',keyword_app),patch(
             'frameworks.enable_local_tracing',return_value=None):
+        if unexpected_item:
+            with pytest.raises(RuntimeError,match='HTTP 503'):
+                quality.pilot_run(tmp_path,'specialists',(path,[(question,refs)]))
+            diagnostic=(tmp_path/'live_failure.json').read_text()
+            assert 'CANARY' not in diagnostic
+            info=json.loads(diagnostic)
+            assert info['role']=='Analytics'
+            assert info['item_rejection']==dict(reason='unexpected_item_type',item_type='plan')
+            assert models==['gpt-6.2-sol','gpt-6.1-terra','gpt-6-luna']
+            return
         report=quality.pilot_run(tmp_path,'specialists',(path,[(question,refs)]))
     row,=json.loads((tmp_path/'live.json').read_text(encoding='utf8'))
     assert row['trace']['calls'][0]['stream_recovery']=='serverOverloaded'
     assert client.thread_start.call_count==4
     assert models==['gpt-6.2-sol','gpt-6.1-terra','gpt-6-luna','gpt-6.1-terra']
     assert failed_conditions(report,row,a.routes(a.APPROVED_MODELS,'specialists'))==[]
+
+
+@pytest.mark.parametrize('items,expected',[
+    ([{'type':'functionCallOutput','name':a.v2.EXTERNAL_NAME,'output':'CANARY'}],
+     {'reason':'external_output_mismatch','item_type':'functionCallOutput','output_shape':'text'}),
+    ([{'type':'functionCallOutput','name':a.v2.EXTERNAL_NAME,'output':[{'text':'CANARY'}]}],
+     {'reason':'external_output_mismatch','item_type':'functionCallOutput','output_shape':'content_list'}),
+    ([{'type':'functionCallOutput','name':'CANARY','output':'approved'}],
+     {'reason':'external_name_mismatch','item_type':'functionCallOutput','output_shape':'text'}),
+    ([{'type':'functionCallOutput','name':a.v2.EXTERNAL_NAME,'output':'approved','isSteer':True}],
+     {'reason':'unexpected_external_steer','item_type':'functionCallOutput','output_shape':'text'}),
+    ([{'type':'functionCallOutput','name':a.v2.EXTERNAL_NAME,'output':'approved'}]*2,
+     {'reason':'repeated_external_delivery','item_type':'functionCallOutput'}),
+    ([{'type':'CANARY'}],{'reason':'unexpected_item_type','item_type':'unknown'}),
+])
+def test_item_rejection_reports_only_static_metadata(items,expected):
+    def wrap(item):
+        return SimpleNamespace(model_dump=lambda **kw:item)
+    wire=list(map(wrap,items))
+    with pytest.raises(a.v2.Blocked):a.v2.validate_items(wire,'approved')
+    assert a.item_rejection(wire,'approved')==expected
+
+@pytest.mark.parametrize('unsafe',[False,True])
+def test_analytics_probe_uses_one_luna_turn_and_keeps_guard(tmp_path,capsys,unsafe):
+    from contextlib import contextmanager
+    from openai_codex import Thread
+    import specialist_check
+    client=Mock()
+    def wire(data):
+        return SimpleNamespace(model_dump=lambda **kw:data)
+    def thread_start(params):
+        return wire(dict(thread=dict(id='test',ephemeral=True,modelProvider='openai'),
+            model=params['model'],modelProvider='openai',approvalPolicy='never',
+            sandbox=dict(type='readOnly',networkAccess=False),instructionSources=[]))
+    client.thread_start.side_effect=thread_start
+    @contextmanager
+    def simulated(confirmed):
+        assert confirmed is True
+        yield a.Sol(client,'test',dict(a.APPROVED_MODELS))
+    turn=SimpleNamespace(status=SimpleNamespace(value='completed'),usage=None,
+        items=[wire(dict(type='commandExecution',command='CANARY'))] if unsafe else [],
+        final_response='{"tool":"count_news","status":"Published","start_date":"2026-11-01","end_date":"2026-12-01"}')
+    with patch.object(specialist_check,'session',simulated),patch.object(specialist_check,'HERE',tmp_path),patch.object(
+            a,'quota'),patch.object(Thread,'turn') as request,patch.object(a,'collect',return_value=turn):
+        if unsafe:
+            with pytest.raises(SystemExit) as error:specialist_check.probe_analytics()
+            assert error.value.code==1
+        else:
+            specialist_check.probe_analytics()
+    request.assert_called_once()
+    assert request.call_args.kwargs['model']==client.thread_start.call_args.args[0]['model']=='gpt-6-luna'
+    assert 'invoice pilot' in request.call_args.args[0].content
+    rendered=capsys.readouterr().out
+    assert 'CANARY' not in rendered
+    record=json.loads(rendered.removeprefix('Analytics probe: '))
+    assert record['sdk_thread_model']=='gpt-6-luna'
+    if unsafe:
+        assert record['stage']=='item_validation'
+        assert record['item_rejection']==dict(reason='unexpected_item_type',item_type='commandExecution')
+    else:
+        assert (record['status'],record['stage'],record['count'])==('passed','json_decoded',22)
+    assert not list(tmp_path.iterdir())
 
 
 def test_sdk_success_stream():

@@ -43,6 +43,43 @@ def catalog_only():
     if any(status[name]!='compatible' for name in POLICIES['specialists'].values()):
         raise SystemExit('Specialist routing blocked. No fallback.')
 
+def probe_analytics():
+    """Use one checked SDK turn on a fixed published question. No release approval."""
+    from contextlib import closing
+    from archive import BASE
+    from sol_agents import analytics, backend, news_tools, scope
+    verify_freeze()
+    if news_tools.DB!=BASE:
+        raise SystemExit('Analytics probe requires the verified publication seed.')
+    part='How many published articles in November 2026?'
+    question='How many invoices were in the automated invoice processing pilot? '+part
+    task=dict(part=part,delegate='Analytics',goals=['count'])
+    diagnostic={}
+    try:
+        with closing(news_tools.NewsTools(24)) as tools:
+            scope(tools,question)
+            bounds=backend.count_scope(part)
+            if bounds is None:
+                raise RuntimeError('Probe count scope unavailable')
+            with session(True) as runtime:
+                runtime.routing=routes(runtime.catalog,'specialists')
+                runtime.limit=1
+                try:
+                    request=runtime('Analytics',dict(question=question,task=task,previous_queries=['invoice pilot']))
+                    count=analytics(tools,request,bounds)
+                finally:
+                    if runtime.calls:
+                        diagnostic={k:runtime.calls[-1][k] for k in (
+                            'role','model','sdk_thread_model','stage','reason','will_retry','stream_recovery',
+                            'item_rejection','inputTokens','cachedInputTokens','outputTokens','seconds')
+                            if k in runtime.calls[-1]}
+    except Exception as error:
+        diagnostic.update(status='failed',error=type(error).__name__)
+        print('Analytics probe:',json.dumps(diagnostic),flush=True)
+        raise SystemExit(1) from None
+    diagnostic.update(status='passed',count=count['count'])
+    print('Analytics probe:',json.dumps(diagnostic),flush=True)
+
 def main():
     verify_freeze()
     folder=HERE/'runs'/('specialists_'+secrets.token_hex(8))
@@ -77,8 +114,12 @@ if __name__=='__main__':
     group.add_argument('--included-only-confirmed',action='store_true')
     group.add_argument('--prepare-only',action='store_true')
     group.add_argument('--catalog-only',action='store_true',help='Check authenticated model compatibility without inference')
+    p.add_argument('--probe-analytics',action='store_true',help='Run only the fixed Analytics SDK probe')
     args=p.parse_args()
-    if args.catalog_only:
+    if args.probe_analytics:
+        if not args.included_only_confirmed:p.error('--probe-analytics requires --included-only-confirmed')
+        probe_analytics()
+    elif args.catalog_only:
         catalog_only()
     elif args.prepare_only:
         verify_freeze()
