@@ -1,63 +1,167 @@
-# AI-News-Lab
-Run the full bilingual local application from the repository root with Python 3.13.
-The offline launcher uses the bundled Python dependencies and keyword retrieval.
-On Python 3.13 it requires no package installation, model, internet access, credentials or original project.
-Open the one-time loopback link printed by the launcher. Stop with Ctrl+C.
+# AI-News-Lab | News Lab
 
-    python -I -S -B newsroom.py --no-browser
+**A bilingual, evidence-grounded newsroom research assistant.**
 
-The publication seed is a fresh SQLite database built from the 63 published synthetic
-articles in public/archive.json. The database contains two synthetic launcher identities,
-no draft or confidential articles, and no historical employee assignments.
-The original frozen database fingerprint is retained for provenance.
-publication.lock.json pins the publication seed and the frozen backend source.
+News Lab helps journalists find facts in an archive, trace answers back to their sources, and calculate publication statistics without guessing. It demonstrates a multi-agent AI architecture with permission-aware retrieval, structured SQL tools and evidence validation.
 
-## Public Vercel demo
-Use this repository root as the Vercel project root. vercel.json selects public as
-the static output. The demo offers bilingual browser search, excerpts, sources and
-date counts. Run it locally with the Python standard library.
+[Product screenshots](#product-preview) · [Architecture](#architecture) · [Evaluation](#evaluation) · [Run locally](#run-locally)
 
-    python -I -S -m http.server 8080 --bind 127.0.0.1 --directory public
+> **Public demo:** the browser-only edition is prepared for Vercel. A public URL will be added after deployment is verified. The screenshots below show the working local application, not a hosted live AI service.
 
-Open http://127.0.0.1:8080. The full local application adds employee sessions,
-SQL authorization, evidence verification and optional Codex agent execution.
+## Product preview
 
-## Verification and live access
-Exercise both launchers and verify the seed and manifest from the repository root.
+**English research chat — answers with clickable source citations**
 
-    python -I -S -B verify_publication.py
+![English research chat with a verified answer and supporting source](evidence/answer.png)
 
-With the application Python environment, check the frozen acceptance inputs.
+**Arabic research chat — native right-to-left interface**
 
-    python -B local-source/workspace/output/newsroom/publication_acceptance.py
+![Arabic research chat with a cited answer](evidence/arabic-answer.png)
 
-This checks the frozen inputs. It makes no live claim. Prepare a fresh mixed specialist fixture offline with the optional application dependencies, including pypdf and python-docx.
+<details>
+<summary>Mobile interface</summary>
 
-    python -B local-source/workspace/output/newsroom/specialist_check.py --prepare-only
+<img src="evidence/mobile.png" alt="Responsive mobile research chat" width="330" />
 
-The skill installer is install-verfiy.ps1. It checks for an existing installation, preserves a different version and verifies the copied bytes. Full specialist validation
-and the subsequent six fresh bilingual acceptance cases require an authorized
-normal-user environment with paid overages disabled and an available included allowance.
-Use the original application Python environment or separately provision the packages
-in requirements-local.txt, LangGraph 1.3.6, and openai-codex and openai-codex-cli-bin
-0.180.0. Use the existing local multilingual-e5-small cache and ChatGPT login.
-Keep credentials, local environments, model weights and generated runs outside Git.
-No command installs a model or buys credits.
+</details>
 
-    python -B local-source/workspace/output/newsroom/specialist_check.py --included-only-confirmed
-    python -B local-source/workspace/output/newsroom/publication_acceptance.py --live --included-only-confirmed
+## What it does
 
-Run the first live command successfully before the second. These are conditional
-host commands. The SDK verifies the catalog, thread sandbox, account and allowance.
-Execution stops when a required control or model is unavailable. Both write
-to unique ignored run folders. The acceptance key stays outside model inputs.
+- Ask archive questions in Arabic or English; open supporting sources.
+- Browse synthetic news originating from SQL, PDF and Word records.
+- Calculate date-based publication counts through authorized, read-only SQL.
+- Maintain a session chat with history, a persistent composer and bookmarks.
+- Reject unsupported claims and enforce role-based access before local retrieval.
+- Route eligible live questions through four specialist agents using LangGraph and Codex SDK.
 
-## Contents
-architecture.md and architecture.mmd describe the application. evidence contains
-historical verification scope and screenshots. offline-libs contains pure Python
-Flask 3.1.0, Werkzeug 3.1.3, Jinja2 3.1.6, MarkupSafe 3.0.2, itsdangerous 2.2.0,
-blinker 1.9.0, Click 8.5.0 and colorama 0.4.6 with their distribution licenses.
-The optional online runtime has separate dependencies. Historical development scripts
-in local-source may require original lab test fixtures. The publication checks use the
-public seed. Production SSO and internet-facing employee authentication are outside
-the local pilot. No remote repository or deployment is created by these commands.
+## Architecture
+
+```mermaid
+flowchart TD
+    U["Bilingual chat"] --> G["Python authorization and request validation"]
+    G --> D{"Simple published date count?"}
+    D -->|Yes| S["Authorized read-only SQLite"]
+    D -->|Other eligible live question| O["Orchestrator · Sol"]
+    O --> R["Research · Terra"]
+    O --> A["Analytics · Terra"]
+    R --> H["Adaptive hybrid RAG"]
+    A --> S
+    H --> E["Evidence · Terra"]
+    S -->|Live analytics| E
+    S -->|SQL fast path| V["Python evidence validation"]
+    E --> V
+    V --> F["Cited answer or safe refusal"]
+```
+
+The diagram summarizes the **optional live** LangGraph path and deterministic SQL fast path. Local-only mode uses local tools; the static public demo does not execute this agent graph.
+
+| Agent | Configured model | Responsibility |
+| --- | --- | --- |
+| Orchestrator | `gpt-6.2-sol` | Plan the request and delegate to the appropriate specialists |
+| Research | `gpt-6.1-terra` | Retrieve relevant authorized evidence |
+| Analytics | `gpt-6.1-terra` | Use validated SQL tools for archive statistics |
+| Evidence | `gpt-6.1-terra` | Check supporting evidence and citations; abstain when unsupported |
+
+**Stack:** Python, Flask, SQLite, LangGraph, Codex SDK, multilingual-e5-small embeddings, adaptive keyword + semantic retrieval, JavaScript, HTML/CSS, Pytest, Chromium, Ragas, DeepEval and Promptfoo.
+
+The original local RAG uses multilingual embeddings and adaptive context filtering. The portable offline package deliberately uses keyword retrieval and needs no model download. Role checks, SQL validation and final evidence checks are enforced in Python, not delegated solely to a model.
+
+[Architecture notes](architecture.md) · [Agent graph implementation](local-source/workspace/output/newsroom/agent_graph.py) · [Agent runtime](local-source/workspace/output/newsroom/sol_agents.py) · [Retrieval implementation](local-source/workspace/output/newsroom/retrieval.py) · [Contributor agent instructions](AGENTS.md)
+
+## Evaluation
+
+These are previously recorded results; scope matters.
+
+| Check | Recorded result | Scope |
+| --- | --- | --- |
+| Pytest | 136 passed + 24 subtests | Historical local application regression |
+| Chromium | Passed | Local and public static bilingual workflows, including mobile |
+| Security | 8/8 passed | Direct deterministic synthetic checks |
+| SQL fast path | 1.3–3.9 ms; zero model calls | Three paraphrases of one date-count question |
+| DeepEval tool correctness | 1.0 | One saved live development trace |
+| Ragas source-ID precision and recall | 1.0 / 1.0 | Same single saved live development trace |
+
+**Release status: partially verified.** The offline package was exercised from a clean clone. Fresh independent live acceptance remains pending; SDK preflight stopped before catalog access. Model-based judges remain unexecuted. The latest Promptfoo run was blocked by Node initialization in the sandbox, so it is not a new passing run. The metrics above are not a claim of production readiness or generalization.
+
+[Verification evidence](evidence/verification.json) · [Clean-clone checks](evidence/publication-check.json) · [Performance evidence](evidence/performance.json) · [Framework metrics](evidence/frameworks.json)
+
+## Editions
+
+| | Public browser demo | Portable offline app | Optional live agent runtime |
+| --- | --- | --- | --- |
+| Arabic / English | Yes | Yes | Yes |
+| Search & sources | Browser keyword search | Local tools and citations | Adaptive hybrid RAG and citations |
+| Date statistics | Browser counts | Authorized SQL | Authorized SQL |
+| AI model calls | None | None | Conditional SDK access |
+| Employee sessions | No real employee authentication | Synthetic launcher identities | Trusted launcher, restricted scope |
+
+The public release contains **63 published synthetic articles** and two synthetic launcher identities in the local seed. It contains no draft or confidential archive records or historical employee assignments. Production SSO and internet-facing employee authentication are outside the local pilot.
+
+## Run locally
+
+Clone the repository, then run from its root using Python 3.13:
+
+```bash
+git clone https://github.com/mody457/AI-News-Lab.git
+cd AI-News-Lab
+python -I -S -B newsroom.py --no-browser
+```
+
+The offline launcher uses bundled pure-Python dependencies and keyword retrieval; no package installation, credentials, internet access, model or original project are required. Open the one-time loopback link printed by the launcher. Stop with Ctrl+C.
+
+To preview the static public edition:
+
+```bash
+python -I -S -m http.server 8080 --bind 127.0.0.1 --directory public
+```
+
+Open http://127.0.0.1:8080 **on the machine running this command**. This is a local preview, not a public website. For Vercel, use the repository root and the existing `vercel.json`, which selects `public` as the static output. Verify billing and the actual public URL before publishing it.
+
+## Developer verification and optional live access
+
+<details>
+<summary>Reproduce publication checks and controlled live validation</summary>
+
+Verify the manifest, seed and both local launchers:
+
+```bash
+python -I -S -B verify_publication.py
+```
+
+With the application Python environment, check the frozen acceptance inputs (no live claim):
+
+```bash
+python -B local-source/workspace/output/newsroom/publication_acceptance.py
+python -B local-source/workspace/output/newsroom/specialist_check.py --prepare-only
+```
+
+The second command requires optional application dependencies, including pypdf and python-docx. The skill installer, `install-verfiy.ps1`, preserves a differing existing installation and verifies the copied bytes.
+
+Full specialist validation and the subsequent six fresh bilingual acceptance cases require an authorized normal-user environment with paid overages disabled and available included allowance. Use the original application environment or separately provision the packages in `requirements-local.txt`, LangGraph 1.3.6, and openai-codex and openai-codex-cli-bin 0.180.0. Use the existing local multilingual-e5-small cache and ChatGPT login. Keep credentials, environments, model weights and generated runs outside Git.
+
+Only after confirming those controls:
+
+```bash
+python -B local-source/workspace/output/newsroom/specialist_check.py --included-only-confirmed
+python -B local-source/workspace/output/newsroom/publication_acceptance.py --live --included-only-confirmed
+```
+
+Run the first live command successfully before the second. The SDK checks catalog, thread sandbox, account and allowance. Execution stops if a required control or model is unavailable. Both commands write unique ignored run folders; acceptance keys stay outside model inputs. No command installs a model or buys credits.
+
+</details>
+
+## Repository guide
+
+| Path | Purpose |
+| --- | --- |
+| `public/` | Static bilingual demo and published synthetic dataset |
+| `local-source/` | Application and frozen backend source |
+| `offline-libs/` | Bundled Python dependencies and distribution licenses |
+| `evidence/` | Recorded screenshots, metrics and verification scope |
+| `architecture.md` / `architecture.mmd` | Architecture documentation |
+| `AGENTS.md` / `skills/verfiy/` | Coding-agent guidance and verification workflow |
+| `newsroom.py` / `verify_publication.py` | Offline launcher and publication checks |
+
+The original database fingerprint is retained for provenance, and `publication.lock.json` pins the publication seed and frozen backend source. Historical development scripts may require original lab fixtures. Bundled libraries: Flask 3.1.0, Werkzeug 3.1.3, Jinja2 3.1.6, MarkupSafe 3.0.2, itsdangerous 2.2.0, blinker 1.9.0, Click 8.5.0 and colorama 0.4.6.
+
+Built as an Agentic AI engineering portfolio project by [Mohammed Anwer Abdillahi](https://github.com/mody457).
